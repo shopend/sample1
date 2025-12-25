@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aether | Next Gen AI Infrastructure</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Custom Config for Tailwind -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        aether: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            900: '#0c4a6e',
+                            950: '#020617', // Deep void blue
+                        },
+                        neon: '#00f3ff',
+                        purple: '#bd00ff'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Fira Code', 'monospace'],
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'float': 'float 6s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-20px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Fira+Code:wght@400;600&display=swap');
+
+        body {
+            margin: 0;
+            overflow-x: hidden;
+            background-color: #020617;
+            color: white;
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* WebGL Canvas Container */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none; /* Let clicks pass through to content */
+        }
+
+        /* Glassmorphism Utilities */
+        .glass {
+            background: rgba(2, 6, 23, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .glass-card {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.0) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(5px);
+            transition: all 0.3s ease;
+        }
+
+        .glass-card:hover {
+            border-color: rgba(0, 243, 255, 0.3);
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.01) 100%);
+            transform: translateY(-5px);
+            box-shadow: 0 10px 40px -10px rgba(0, 243, 255, 0.1);
+        }
+
+        /* Typography Gradients */
+        .text-gradient {
+            background: linear-gradient(to right, #ffffff, #00f3ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .text-gradient-purple {
+            background: linear-gradient(to right, #00f3ff, #bd00ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #020617;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+        
+        .code-glow {
+            text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+        }
+
+        /* Active State for Vision Button */
+        .vision-active {
+            background-color: rgba(0, 243, 255, 0.2);
+            border-color: #00f3ff;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.4);
+        }
+        .vision-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #ef4444; /* Red for off */
+            margin-right: 6px;
+            transition: background-color 0.3s;
+        }
+        .vision-active .vision-indicator {
+            background-color: #00f3ff; /* Cyan for on */
+            box-shadow: 0 0 8px #00f3ff;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-neon selection:text-black">
+
+    <!-- 3D Background -->
+    <div id="canvas-container"></div>
+    
+    <!-- Hidden Video/Canvas for Motion Detection -->
+    <video id="webcam-video" autoplay playsinline style="display:none; transform: scaleX(-1);"></video>
+    <canvas id="motion-canvas" style="display:none;"></canvas>
+
+    <!-- Navigation -->
+    <nav class="fixed top-0 w-full z-50 glass border-b border-white/5">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-20">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded bg-gradient-to-tr from-neon to-purple flex items-center justify-center text-black font-bold">A</div>
+                    <span class="text-xl font-bold tracking-tight">AETHER</span>
+                </div>
+                <div class="hidden md:block">
+                    <div class="ml-10 flex items-baseline space-x-8">
+                        <a href="#" class="text-sm font-medium text-gray-300 hover:text-white transition-colors">Platform</a>
+                        <a href="#" class="text-sm font-medium text-gray-300 hover:text-white transition-colors">Solutions</a>
+                        <a href="#" class="text-sm font-medium text-gray-300 hover:text-white transition-colors">Docs</a>
+                        <button id="vision-btn" class="flex items-center px-4 py-2 rounded-full border border-white/10 text-xs font-mono hover:bg-white/5 transition-all">
+                            <span class="vision-indicator"></span> VISION MODE
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <a href="#" class="px-5 py-2.5 text-sm font-semibold text-black bg-white hover:bg-neon hover:text-black transition-all duration-300 rounded-full shadow-[0_0_20px_rgba(255,255,255,0.3)] hover:shadow-[0_0_25px_rgba(0,243,255,0.6)]">
+                        Get Access
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Wrapper -->
+    <main class="relative z-10">
+
+        <!-- Hero Section -->
+        <section class="min-h-screen flex items-center justify-center pt-20 px-4">
+            <div class="max-w-7xl mx-auto text-center">
+                <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-neon/30 bg-neon/5 text-neon text-xs font-mono mb-8 animate-pulse-slow">
+                    <span class="relative flex h-2 w-2">
+                      <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-neon opacity-75"></span>
+                      <span class="relative inline-flex rounded-full h-2 w-2 bg-neon"></span>
+                    </span>
+                    V 2.0 IS NOW LIVE
+                </div>
+                
+                <h1 class="text-5xl md:text-8xl font-bold tracking-tight mb-6">
+                    Intelligence, <br/>
+                    <span class="text-gradient-purple">Architecture.</span>
+                </h1>
+                
+                <p class="mt-4 max-w-2xl mx-auto text-xl text-gray-400 font-light">
+                    The infrastructure layer for autonomous agents. Build, deploy, and scale neural networks with zero latency.
+                </p>
+                
+                <div class="mt-10 flex flex-col sm:flex-row gap-4 justify-center">
+                    <button class="px-8 py-4 bg-neon text-black font-bold rounded-lg hover:bg-white transition-all shadow-[0_0_30px_rgba(0,243,255,0.3)] flex items-center justify-center gap-2">
+                        Start Building <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                    <button class="px-8 py-4 glass text-white font-semibold rounded-lg hover:bg-white/10 transition-all border border-white/10 flex items-center justify-center gap-2">
+                        <i data-lucide="terminal" class="w-4 h-4 text-gray-400"></i> Read Documentation
+                    </button>
+                </div>
+
+                <!-- Stats -->
+                <div class="mt-20 grid grid-cols-2 md:grid-cols-4 gap-8 border-t border-white/5 pt-10">
+                    <div>
+                        <div class="text-3xl font-bold text-white">99.9%</div>
+                        <div class="text-xs text-gray-500 uppercase tracking-widest mt-1">Uptime</div>
+                    </div>
+                    <div>
+                        <div class="text-3xl font-bold text-white">50ms</div>
+                        <div class="text-xs text-gray-500 uppercase tracking-widest mt-1">Global Latency</div>
+                    </div>
+                    <div>
+                        <div class="text-3xl font-bold text-white">100B+</div>
+                        <div class="text-xs text-gray-500 uppercase tracking-widest mt-1">Predictions</div>
+                    </div>
+                    <div>
+                        <div class="text-3xl font-bold text-white">4.9/5</div>
+                        <div class="text-xs text-gray-500 uppercase tracking-widest mt-1">Dev Experience</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Features Grid -->
+        <section class="py-32 px-4 relative">
+            <div class="max-w-7xl mx-auto">
+                <div class="mb-16">
+                    <h2 class="text-3xl md:text-5xl font-bold mb-6">Processing at the <span class="text-gradient">Speed of Light</span></h2>
+                    <p class="text-gray-400 max-w-xl">Our distributed edge network brings computation closer to your users, ensuring instantaneous inference.</p>
+                </div>
+
+                <div class="grid md:grid-cols-3 gap-6">
+                    <!-- Feature 1 -->
+                    <div class="glass-card p-8 rounded-2xl group">
+                        <div class="w-12 h-12 bg-gray-900 rounded-lg flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300 border border-white/10">
+                            <i data-lucide="cpu" class="text-neon w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-xl font-bold mb-3 text-white">Edge Inference</h3>
+                        <p class="text-gray-400 leading-relaxed text-sm">
+                            Run your models on our global edge network. Automatic region selection ensures the lowest latency for every user.
+                        </p>
+                    </div>
+
+                    <!-- Feature 2 -->
+                    <div class="glass-card p-8 rounded-2xl group">
+                        <div class="w-12 h-12 bg-gray-900 rounded-lg flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300 border border-white/10">
+                            <i data-lucide="shield-check" class="text-purple w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-xl font-bold mb-3 text-white">Secure Enclaves</h3>
+                        <p class="text-gray-400 leading-relaxed text-sm">
+                            Enterprise-grade security with TEE support. Your model weights and user data never leave the encrypted memory space.
+                        </p>
+                    </div>
+
+                    <!-- Feature 3 -->
+                    <div class="glass-card p-8 rounded-2xl group">
+                        <div class="w-12 h-12 bg-gray-900 rounded-lg flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300 border border-white/10">
+                            <i data-lucide="zap" class="text-yellow-400 w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-xl font-bold mb-3 text-white">Instant Scaling</h3>
+                        <p class="text-gray-400 leading-relaxed text-sm">
+                            From zero to a million requests per second. Our cold-start elimination technology keeps your APIs warm.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Interactive Code Section -->
+        <section class="py-20 px-4">
+            <div class="max-w-7xl mx-auto">
+                <div class="glass border border-white/10 rounded-3xl overflow-hidden flex flex-col md:flex-row">
+                    <!-- Left: Text -->
+                    <div class="p-10 md:w-1/2 flex flex-col justify-center">
+                        <h3 class="text-3xl font-bold mb-4">Developer First API</h3>
+                        <p class="text-gray-400 mb-8">
+                            Integrate Aether into your existing stack with just a few lines of code. We support Python, Node.js, and Go out of the box.
+                        </p>
+                        <ul class="space-y-4">
+                            <li class="flex items-center gap-3 text-sm text-gray-300">
+                                <i data-lucide="check-circle" class="text-neon w-5 h-5"></i> Typesafe SDKs
+                            </li>
+                            <li class="flex items-center gap-3 text-sm text-gray-300">
+                                <i data-lucide="check-circle" class="text-neon w-5 h-5"></i> WebSocket Streaming
+                            </li>
+                            <li class="flex items-center gap-3 text-sm text-gray-300">
+                                <i data-lucide="check-circle" class="text-neon w-5 h-5"></i> Built-in Rate Limiting
+                            </li>
+                        </ul>
+                    </div>
+                    
+                    <!-- Right: Code Window -->
+                    <div class="md:w-1/2 bg-[#0d1117] border-l border-white/10 p-6 font-mono text-sm overflow-x-auto">
+                        <div class="flex gap-2 mb-4">
+                            <div class="w-3 h-3 rounded-full bg-red-500"></div>
+                            <div class="w-3 h-3 rounded-full bg-yellow-500"></div>
+                            <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                        </div>
+                        <pre class="text-gray-300"><code><span class="text-purple-400">import</span> { Aether } <span class="text-purple-400">from</span> <span class="text-green-400">'@aether/sdk'</span>;
+
+<span class="text-gray-500">// Initialize client</span>
+<span class="text-purple-400">const</span> client = <span class="text-purple-400">new</span> Aether(process.env.API_KEY);
+
+<span class="text-purple-400">async function</span> <span class="text-blue-400">generate</span>() {
+  <span class="text-purple-400">const</span> stream = <span class="text-purple-400">await</span> client.neural.<span class="text-blue-400">compute</span>({
+    model: <span class="text-green-400">'titan-v4'</span>,
+    inputs: <span class="text-yellow-300">[1024, 2048, 512]</span>,
+    latency: <span class="text-green-400">'ultra-low'</span>
+  });
+
+  <span class="text-purple-400">for await</span> (<span class="text-purple-400">const</span> chunk <span class="text-purple-400">of</span> stream) {
+    console.<span class="text-blue-400">log</span>(<span class="text-green-400">`Processing: <span class="text-yellow-300">${chunk.id}</span>`</span>);
+  }
+}
+
+<span class="text-blue-400">generate</span>();</code></pre>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CTA Section -->
+        <section class="py-32 px-4 text-center">
+            <div class="max-w-4xl mx-auto">
+                <h2 class="text-4xl md:text-6xl font-bold mb-8">Ready to evolve?</h2>
+                <p class="text-xl text-gray-400 mb-10">Join 10,000+ developers building the future of autonomous intelligence.</p>
+                <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                    <input type="email" placeholder="Enter your email" class="px-6 py-4 rounded-lg bg-white/5 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:border-neon focus:ring-1 focus:ring-neon w-full sm:w-80">
+                    <button class="px-8 py-4 bg-white text-black font-bold rounded-lg hover:bg-gray-200 transition-colors">
+                        Request Access
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="border-t border-white/10 py-12 px-4 bg-black/50 backdrop-blur-sm">
+            <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-6">
+                <div class="flex items-center gap-2">
+                    <div class="w-6 h-6 rounded bg-gradient-to-tr from-neon to-purple flex items-center justify-center text-black font-bold text-xs">A</div>
+                    <span class="text-lg font-bold tracking-tight text-white">AETHER</span>
+                </div>
+                <div class="text-gray-500 text-sm">
+                    &copy; 2024 Aether Technologies Inc. All rights reserved.
+                </div>
+                <div class="flex gap-6">
+                    <a href="#" class="text-gray-500 hover:text-white transition-colors"><i data-lucide="github" class="w-5 h-5"></i></a>
+                    <a href="#" class="text-gray-500 hover:text-white transition-colors"><i data-lucide="twitter" class="w-5 h-5"></i></a>
+                    <a href="#" class="text-gray-500 hover:text-white transition-colors"><i data-lucide="linkedin" class="w-5 h-5"></i></a>
+                </div>
+            </div>
+        </footer>
+
+    </main>
+
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // -------------------------
+        // MOTION DETECTION SYSTEM
+        // -------------------------
+        let visionEnabled = false;
+        let motionX = 0; // Normalized -1 to 1
+        let motionY = 0; // Normalized -1 to 1
+        let motionIntensity = 0; // 0 to 1
+
+        const video = document.getElementById('webcam-video');
+        const motionCanvas = document.getElementById('motion-canvas');
+        const motionCtx = motionCanvas.getContext('2d', { willReadFrequently: true });
+        
+        // Small size for performance
+        motionCanvas.width = 64; 
+        motionCanvas.height = 48;
+        
+        let prevFrame = null;
+        
+        const visionBtn = document.getElementById('vision-btn');
+
+        visionBtn.addEventListener('click', async () => {
+            if (!visionEnabled) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 } });
+                    video.srcObject = stream;
+                    visionEnabled = true;
+                    visionBtn.classList.add('vision-active');
+                    visionBtn.innerHTML = '<span class="vision-indicator"></span> VISION ACTIVE';
+                    detectMotion();
+                } catch (err) {
+                    console.error("Camera access denied", err);
+                    alert("Camera access is required for Vision Mode. Please allow access and try again.");
+                }
+            } else {
+                // Disable
+                const stream = video.srcObject;
+                if (stream) {
+                    const tracks = stream.getTracks();
+                    tracks.forEach(track => track.stop());
+                }
+                video.srcObject = null;
+                visionEnabled = false;
+                visionBtn.classList.remove('vision-active');
+                visionBtn.innerHTML = '<span class="vision-indicator"></span> VISION MODE';
+            }
+        });
+
+        function detectMotion() {
+            if (!visionEnabled || video.paused || video.ended) {
+                requestAnimationFrame(detectMotion);
+                return;
+            }
+
+            // Draw current frame
+            motionCtx.drawImage(video, 0, 0, motionCanvas.width, motionCanvas.height);
+            
+            const frameData = motionCtx.getImageData(0, 0, motionCanvas.width, motionCanvas.height);
+            const data = frameData.data;
+            const length = data.length;
+
+            if (!prevFrame) {
+                prevFrame = new Uint8ClampedArray(data);
+                requestAnimationFrame(detectMotion);
+                return;
+            }
+
+            let sumX = 0;
+            let sumY = 0;
+            let totalMotionPixels = 0;
+
+            // Simple diff algorithm
+            for (let i = 0; i < length; i += 4) {
+                // Average rgb diff
+                const diff = (
+                    Math.abs(data[i] - prevFrame[i]) +
+                    Math.abs(data[i+1] - prevFrame[i+1]) +
+                    Math.abs(data[i+2] - prevFrame[i+2])
+                ) / 3;
+
+                if (diff > 20) { // Threshold
+                    const index = i / 4;
+                    const x = index % motionCanvas.width;
+                    const y = Math.floor(index / motionCanvas.width);
+
+                    sumX += x;
+                    sumY += y;
+                    totalMotionPixels++;
+                }
+                
+                // Store current frame for next loop
+                prevFrame[i] = data[i];
+                prevFrame[i+1] = data[i+1];
+                prevFrame[i+2] = data[i+2];
+            }
+
+            if (totalMotionPixels > 10) {
+                // Calculate centroid of motion
+                const avgX = sumX / totalMotionPixels;
+                const avgY = sumY / totalMotionPixels;
+
+                // Normalize to -1 to 1 (inverted X due to mirror effect usually desired)
+                motionX = -((avgX / motionCanvas.width) * 2 - 1);
+                motionY = -((avgY / motionCanvas.height) * 2 - 1);
+                motionIntensity = Math.min(totalMotionPixels / 500, 1); // Cap intensity
+            } else {
+                motionIntensity *= 0.9; // Decay
+            }
+
+            requestAnimationFrame(detectMotion);
+        }
+
+        // -------------------------
+        // THREE.JS IMPLEMENTATION
+        // -------------------------
+        const initThreeJS = () => {
+            const container = document.getElementById('canvas-container');
+            const scene = new THREE.Scene();
+            
+            // Fog to fade particles into the distance
+            scene.fog = new THREE.FogExp2(0x020617, 0.002);
+
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 30;
+
+            const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            // Create Particle System
+            const particlesGeometry = new THREE.BufferGeometry();
+            const particlesCount = 2000;
+
+            const posArray = new Float32Array(particlesCount * 3);
+            const originalPosArray = new Float32Array(particlesCount * 3); // Store original for return
+            const colorArray = new Float32Array(particlesCount * 3);
+
+            const color1 = new THREE.Color(0x00f3ff); // Neon Cyan
+            const color2 = new THREE.Color(0xbd00ff); // Purple
+
+            for(let i = 0; i < particlesCount * 3; i+=3) {
+                posArray[i] = (Math.random() - 0.5) * 100;
+                posArray[i+1] = (Math.random() - 0.5) * 60;
+                posArray[i+2] = (Math.random() - 0.5) * 80;
+
+                originalPosArray[i] = posArray[i];
+                originalPosArray[i+1] = posArray[i+1];
+                originalPosArray[i+2] = posArray[i+2];
+
+                const mixedColor = color1.clone().lerp(color2, Math.random());
+                colorArray[i] = mixedColor.r;
+                colorArray[i+1] = mixedColor.g;
+                colorArray[i+2] = mixedColor.b;
+            }
+
+            particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            particlesGeometry.setAttribute('color', new THREE.BufferAttribute(colorArray, 3));
+
+            const material = new THREE.PointsMaterial({
+                size: 0.25,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.8,
+                blending: THREE.AdditiveBlending
+            });
+
+            const particlesMesh = new THREE.Points(particlesGeometry, material);
+            scene.add(particlesMesh);
+            
+            // Interaction State
+            let mouseX = 0;
+            let mouseY = 0;
+            let targetX = 0;
+            let targetY = 0;
+            let deviceOrientation = { alpha: 0, beta: 0, gamma: 0 };
+
+            const windowHalfX = window.innerWidth / 2;
+            const windowHalfY = window.innerHeight / 2;
+
+            // Mouse Event
+            document.addEventListener('mousemove', (event) => {
+                mouseX = (event.clientX - windowHalfX);
+                mouseY = (event.clientY - windowHalfY);
+            });
+
+            // Gyro Event (Mobile)
+            window.addEventListener('deviceorientation', (event) => {
+                deviceOrientation = event;
+            });
+
+            let scrollY = 0;
+            window.addEventListener('scroll', () => {
+                scrollY = window.scrollY;
+            });
+
+            const clock = new THREE.Clock();
+
+            const animate = () => {
+                const elapsedTime = clock.getElapsedTime();
+                
+                // Determine Input Source (Vision vs Mouse/Gyro)
+                if (visionEnabled && motionIntensity > 0.05) {
+                    // Use webcam motion
+                    targetX = motionX * 1000; // Amplified for effect
+                    targetY = motionY * 1000;
+                } else {
+                    // Use Mouse or Gyro
+                    if (deviceOrientation.beta !== null) {
+                        // Mobile tilt
+                        targetX = (deviceOrientation.gamma || 0) * 20; 
+                        targetY = ((deviceOrientation.beta || 0) - 45) * 20; 
+                    } else {
+                        // Desktop Mouse
+                        targetX = mouseX;
+                        targetY = mouseY;
+                    }
+                }
+
+                // Smooth Camera/Object Rotation
+                particlesMesh.rotation.y += 0.0005;
+                particlesMesh.rotation.x += 0.0002;
+
+                const rotationStrength = visionEnabled ? 0.15 : 0.05; // Vision is more reactive
+                particlesMesh.rotation.y += rotationStrength * ((targetX * 0.001) - particlesMesh.rotation.y);
+                particlesMesh.rotation.x += rotationStrength * ((targetY * 0.001) - particlesMesh.rotation.x);
+
+                // Particle Wave & Reaction Logic
+                const positions = particlesGeometry.attributes.position.array;
+                
+                for(let i = 0; i < particlesCount; i++) {
+                    const i3 = i * 3;
+                    
+                    // 1. Basic Wave
+                    const x = originalPosArray[i3];
+                    const y = originalPosArray[i3+1];
+                    // Reset to near original but with wave
+                    positions[i3 + 1] = y + Math.sin(elapsedTime + x * 0.1) * 2;
+
+                    // 2. Vision/Motion Reaction (Repulsion Field)
+                    if (visionEnabled && motionIntensity > 0.1) {
+                        // Map motion to 3D space rough approximation
+                        const sensorX = motionX * 50; 
+                        const sensorY = -motionY * 30; // Invert Y
+                        
+                        const dx = positions[i3] - sensorX;
+                        const dy = positions[i3 + 1] - sensorY;
+                        const dist = Math.sqrt(dx*dx + dy*dy);
+                        
+                        if (dist < 20) {
+                            const force = (20 - dist) / 20;
+                            positions[i3] += dx * force * motionIntensity * 0.5;
+                            positions[i3+1] += dy * force * motionIntensity * 0.5;
+                            // Push Z back slightly
+                            positions[i3+2] -= force * 2; 
+                        } else {
+                            // Return Z slowly
+                            positions[i3+2] += (originalPosArray[i3+2] - positions[i3+2]) * 0.05;
+                        }
+                    }
+                }
+                
+                particlesGeometry.attributes.position.needsUpdate = true;
+
+                // Parallax Scroll
+                camera.position.y = -scrollY * 0.01;
+                camera.position.z = 30 + (scrollY * 0.005);
+
+                renderer.render(scene, camera);
+                requestAnimationFrame(animate);
+            };
+
+            animate();
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        };
+
+        window.addEventListener('DOMContentLoaded', initThreeJS);
+
+    </script>
+</body>
+</html>
